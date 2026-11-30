@@ -1,6 +1,5 @@
 #include "medusa_image/handler.h"
 #include "medusa_image/io.h"
-#include "medusa_image/io.h"
 #include "medusa_image/util.h"
 
 int medusa_image_util_format_placeholder_palette(asset_image* asset, void* buffer){

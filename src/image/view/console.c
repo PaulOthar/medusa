@@ -1,5 +1,6 @@
 #include <stdio.h>
-#include "medusa_image/render.h"
+
+#include "medusa_image/view.h"
 #include "medusa_image/util.h"
 
 #define TOP_PIXEL_CHAR "▀"
@@ -52,7 +53,7 @@ static int _render_line(asset_image* asset, int index, int width){
 	return index;
 }
 
-void medusa_image_render_console_ansi(asset_image* asset){
+void medusa_image_view_console_ansi(asset_image* asset){
 	int lines = asset->meta.height >> 1;
 	int width = asset->meta.width;
 	int index = 0;
