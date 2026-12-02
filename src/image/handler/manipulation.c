@@ -1,44 +1,12 @@
-#include "medusa_util.h"
+#include "medusa_image/handler.h"
 
 #include <string.h>
 
 #include "medusa_image/common.h"
-#include "medusa_image/handler.h"
 #include "medusa_image/util.h"
+#include "medusa_util.h"
 
 //Rule for implementation: Always assume that dest is src
-
-int medusa_image_handler_greyscale(asset_image* src, asset_image* dest){
-	int code = medusa_image_validate_equivalent(src, dest);
-	if(code){ return code; }
-
-	//Up to here, they are equivalent (albeit, possibly not equal)
-	dest->meta = src->meta;
-
-	if(src->meta.bits_per_pixel < 16){
-		uint32_t* palette_src = src->palette;
-		uint32_t* palette_dest = dest->palette;
-		for(int i = 0; i < src->meta.palette_entries; i++){
-			uint32_t color = palette_src[i];
-			color = medusa_image_util_pixel_to_greyscale(color);
-			palette_dest[i] = color;
-		}
-		if(src->data == dest->data){ return 0; }//If they are equal, then they already are copied over
-		memcpy(dest->data, src->data, src->effective_data_size);
-		return 0;
-	}
-
-	medusa_image_get_function get_pixel = medusa_image_function_get_pixel(src->meta.bits_per_pixel);
-
-	int image_size = medusa_image_calc_image_size(src);
-	for(int i = 0; i < image_size; i++){
-		uint32_t color = get_pixel(src, i);
-		color = medusa_image_util_pixel_to_greyscale(color);
-		medusa_image_set_pixel(dest, i, color);
-	}
-
-	return 0;
-}
 
 //---------------------------------------------------------------------------------------------------
 // Vertical flip
@@ -151,55 +119,95 @@ int medusa_image_handler_flip_horizontal(asset_image* src, asset_image* dest){
 }
 
 //---------------------------------------------------------------------------------------------------
-// Other
+// Rotation
 //---------------------------------------------------------------------------------------------------
 
-int medusa_image_handler_crop(asset_image* src, asset_image* dest, int x_src, int y_src, int width, int height, int x_dest, int y_dest){
-	medusa_image_get_function get_func = medusa_image_function_get_pixel(src->meta.bits_per_pixel);
-	medusa_image_set_function set_func = medusa_image_function_set_pixel(dest->meta.bits_per_pixel);
+#include <stdlib.h>
 
-	int bpp = dest->meta.bits_per_pixel;
-	if(bpp < 16){//If in indexed mode, only allow same bittage operations
-		if(bpp != src->meta.bits_per_pixel){ return IMAGE_COMMON_CODE_GENERIC_ERROR; }
-		get_func = medusa_image_function_get_palette_index(bpp);
-		set_func = medusa_image_function_set_palette_index(bpp);
+typedef int (*_rotated_index_function)(int index, int width, int height);
+
+int _rotated_index_90(int index, int width, int height){
+	int x = index % width;
+	int y = index / width;
+
+	return x * height + (height - 1 - y);
+}
+
+int _rotated_index_180(int index, int width, int height){
+	int x = index % width;
+	int y = index / width;
+
+	return (height - 1 - y) * width + (width - 1 - x);
+}
+
+int _rotated_index_270(int index, int width, int height){
+	int x = index % width;
+	int y = index / width;
+
+	return (width - 1 - x) * height + y;
+}
+
+int _rotate_image(asset_image* src, asset_image* dest, _rotated_index_function rot){
+	int code = medusa_image_validate_equivalent(src, dest);
+	if(code & IMAGE_COMMON_CODE_MISSING_DATA){ return code; }//If a data error was thrown
+
+	dest->meta = src->meta;
+
+	medusa_image_get_function getter = medusa_image_function_get_pixel(src->meta.bits_per_pixel);
+	medusa_image_set_function setter = medusa_image_function_set_pixel(src->meta.bits_per_pixel);
+
+	if(src->meta.bits_per_pixel < 16){
+		getter = medusa_image_function_get_palette_index(src->meta.bits_per_pixel);
+		setter = medusa_image_function_set_palette_index(src->meta.bits_per_pixel);
 	}
 
-	int src_width = src->meta.width, src_height = src->meta.height;
-	int dest_width = dest->meta.width, dest_height = dest->meta.height;
+	int width = src->meta.width;
+	int height = src->meta.height;
+	int size = width * height;
 
-	int src_offset = x_src + (y_src * src_width);
-	int dest_offset = x_dest + (y_dest * dest_width);
+	int same_buffer = src->data == dest->data;
 
-	int dw_m_sw = dest_width - src_width;
-	int dh_m_dh = dest_height - src_height;
+	asset_image local_dest = dest[0];
+	local_dest.meta.width = height;
+	local_dest.meta.height = width;
 
-	int minx = x_dest < 0 ? (-x_dest) : 0;
-	int maxx = x_dest > dw_m_sw ? src_width - (x_dest - dw_m_sw) : src_width;
-	if((maxx - minx) > width && width > 0){ maxx = minx + width; }
-
-	int miny = y_dest < 0 ? (-y_dest) : 0;
-	int maxy = y_dest > dh_m_dh ? src_height - (y_dest - dh_m_dh) : src_height;
-	if((maxy - miny) > height && height > 0){ maxy = miny + height; }
-
-	int minx_src = x_src < 0 ? (-x_src) : 0;
-	int miny_src = y_src < 0 ? (-y_src) : 0;
-
-	int src_ptr = minx_src + (miny_src * src_width) + src_offset;
-	int dest_ptr = minx + (miny * dest_width) + dest_offset;
-
-	int initial_src_ptr = src_ptr;
-	int initial_dest_ptr = dest_ptr;
-
-	for(int i = miny; i < maxy; i++){
-		for(int l = minx; l < maxx; l++, dest_ptr++, src_ptr++){
-			uint32_t value = get_func(src, src_ptr);
-			if(!value){ continue; }
-			set_func(dest, dest_ptr, value);
+	if(same_buffer){//if they use the same buffer, then we must set a temporary buffer for dest
+		if(dest->data_size >= (2 * dest->effective_data_size)){//If we have enough memory, then dont bother mallocing
+			uint8_t* offset = dest->data;
+			offset += dest->effective_data_size;
+			local_dest.data = offset;
+			same_buffer |= 2;
+		} else{//Not enough mana
+			local_dest.data = malloc(dest->effective_data_size);
 		}
-		initial_dest_ptr += dest_width; dest_ptr = initial_dest_ptr;
-		initial_src_ptr += src_width; src_ptr = initial_src_ptr;
 	}
 
-	return 0;
+	for(int i = 0; i < size; i++){
+		int pos = rot(i, width, height);
+		setter(&local_dest, pos, getter(src, i));
+	}
+
+	if(same_buffer){
+		memcpy(src->data, local_dest.data, dest->effective_data_size);
+		if(same_buffer == 1){//If it is just the same buffer, not a bigger buffer
+			free(local_dest.data);
+		}
+		local_dest.data = src->data;
+	}
+
+	dest[0] = local_dest;
+
+	return code;
+}
+
+int medusa_image_handler_rotate_90(asset_image* src, asset_image* dest){
+	return _rotate_image(src, dest, _rotated_index_90);
+}
+
+int medusa_image_handler_rotate_180(asset_image* src, asset_image* dest){
+	return _rotate_image(src, dest, _rotated_index_180);
+}
+
+int medusa_image_handler_rotate_270(asset_image* src, asset_image* dest){
+	return _rotate_image(src, dest, _rotated_index_270);
 }

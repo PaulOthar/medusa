@@ -18,16 +18,26 @@ int medusa_image_handler_get_palette_colors(asset_image* asset, int pos, uint32_
 int medusa_image_handler_set_palette_colors(asset_image* asset, int pos, uint32_t* colors, int size);
 
 //---------------------------------------------------------------------------------------------------
-// Manipulation
+// Alteration
 //---------------------------------------------------------------------------------------------------
 
 int medusa_image_handler_greyscale(asset_image* src, asset_image* dest);
+
+int medusa_image_handler_crop(asset_image* src, asset_image* dest, int x_src, int y_src, int width, int height, int x_dest, int y_dest);
+
+//---------------------------------------------------------------------------------------------------
+// Manipulation
+//---------------------------------------------------------------------------------------------------
 
 int medusa_image_handler_flip_vertical(asset_image* src, asset_image* dest);
 
 int medusa_image_handler_flip_horizontal(asset_image* src, asset_image* dest);
 
-int medusa_image_handler_crop(asset_image* src, asset_image* dest, int x_src, int y_src, int width, int height, int x_dest, int y_dest);
+int medusa_image_handler_rotate_90(asset_image* src, asset_image* dest);
+
+int medusa_image_handler_rotate_180(asset_image* src, asset_image* dest);
+
+int medusa_image_handler_rotate_270(asset_image* src, asset_image* dest);
 
 //---------------------------------------------------------------------------------------------------
 // Dither
