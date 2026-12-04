@@ -1,6 +1,8 @@
 #include "medusa_image/io.h"
 #include "generic_implementation.h"
 
+#include <siou.h>
+
 #pragma pack(push, 1)
 typedef struct /*header_ri*/{
 	uint16_t magic_number;
@@ -68,7 +70,7 @@ static int _validate_and_load_header(asset_image* asset, header_ri* header){
 
 //---------------------------------------------------------------------------------------------------
 
-static int _read_ri(asset_image* asset, void* file, medusa_util_rw reader){
+static int _read_ri(asset_image* asset, void* file, siou_rw reader){
 	header_ri header = {0}; reader(&header, sizeof(header_ri), 1, file, 0);
 	_validate_and_load_header(asset, &header);
 
@@ -89,7 +91,7 @@ static int _read_ri(asset_image* asset, void* file, medusa_util_rw reader){
 	return code;
 }
 
-static int _write_ri(asset_image* asset, void* file, medusa_util_rw writter){
+static int _write_ri(asset_image* asset, void* file, siou_rw writter){
 	medusa_image_update_effective_sizes(asset);
 	int code = medusa_image_validate_buffers(asset);
 
@@ -110,17 +112,17 @@ static int _write_ri(asset_image* asset, void* file, medusa_util_rw writter){
 //---------------------------------------------------------------------------------------------------
 
 int medusa_image_io_read_ri(asset_image* asset, void* data){
-	return _read_ri(asset, data, (medusa_util_rw)medusa_util_seek_and_read_memory);
+	return _read_ri(asset, data, (siou_rw)siou_seek_and_read_memory);
 }
 
 int medusa_image_io_write_ri(asset_image* asset, void* data){
-	return _write_ri(asset, data, (medusa_util_rw)medusa_util_seek_and_write_memory);
+	return _write_ri(asset, data, (siou_rw)siou_seek_and_write_memory);
 }
 
 int medusa_image_io_read_file_ri(asset_image* asset, FILE* file){
-	return _read_ri(asset, file, (medusa_util_rw)medusa_util_seek_and_read_file);
+	return _read_ri(asset, file, (siou_rw)siou_seek_and_read_file);
 }
 
 int medusa_image_io_write_file_ri(asset_image* asset, FILE* file){
-	return _write_ri(asset, file, (medusa_util_rw)medusa_util_seek_and_write_file);
+	return _write_ri(asset, file, (siou_rw)siou_seek_and_write_file);
 }

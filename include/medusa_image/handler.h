@@ -42,9 +42,13 @@ int medusa_image_handler_rotate_270(asset_image* src, asset_image* dest);
 //---------------------------------------------------------------------------------------------------
 
 void medusa_image_handler_dither_stupid(asset_image* src, asset_image* dest);
+
 void medusa_image_handler_dither_gridded(asset_image* src, asset_image* dest);
+
 void medusa_image_handler_dither_floyd_steinberg(asset_image* src, asset_image* dest);
+
 void medusa_image_handler_dither_atkinson(asset_image* src, asset_image* dest);
+
 void medusa_image_handler_dither_jarvis_judice_ninke(asset_image* asset, asset_image* dest);
 
 //---------------------------------------------------------------------------------------------------

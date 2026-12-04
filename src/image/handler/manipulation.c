@@ -4,7 +4,8 @@
 
 #include "medusa_image/common.h"
 #include "medusa_image/util.h"
-#include "medusa_util.h"
+
+#include <siou.h>
 
 //Rule for implementation: Always assume that dest is src
 
@@ -54,11 +55,11 @@ static void _flip_vertical_bits(asset_image* src, asset_image* dest){
 	uint8_t bot_buffer[line_bytes];
 
 	for(; index_top < index_bot;){
-		medusa_util_copy_bits_new(src_ptr, index_top, top_buffer, 0, line_bits);
-		medusa_util_copy_bits_new(src_ptr, index_bot, bot_buffer, 0, line_bits);
+		siou_copy_bits(top_buffer, 0, src_ptr, index_top, line_bits);
+		siou_copy_bits(bot_buffer, 0, src_ptr, index_bot, line_bits);
 
-		medusa_util_copy_bits_new(bot_buffer, 0, dest_ptr, index_top, line_bits);
-		medusa_util_copy_bits_new(top_buffer, 0, dest_ptr, index_bot, line_bits);
+		siou_copy_bits(dest_ptr, index_top, bot_buffer, 0, line_bits);
+		siou_copy_bits(dest_ptr, index_bot, top_buffer, 0, line_bits);
 
 		index_top += line_bits;
 		index_bot -= line_bits;

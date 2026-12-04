@@ -13,6 +13,8 @@ CFLAGS = -Wall -Wextra -O0 -g3
 
 CC = gcc
 
+LIBS = -I$(LIB_DIR)/siou/include -L$(LIB_DIR)/siou/release/lib -lsiou
+
 include makes/release.mk
 all:
 	@$(call build_dependency,./lib)

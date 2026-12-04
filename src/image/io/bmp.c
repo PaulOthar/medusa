@@ -1,6 +1,8 @@
 #include "medusa_image/io.h"
 #include "generic_implementation.h"
 
+#include <siou.h>
+
 #pragma pack(push, 1)
 typedef struct /*header_bmp*/{
 	uint16_t magic_number;
@@ -84,12 +86,12 @@ static void _fix_bitmap_orientations(asset_image* asset){
 	medusa_image_handler_flip_vertical(asset, asset);
 	if(asset->meta.bits_per_pixel >= 16){ return; }
 	//Fixes bits orientations (0xA7 becomes 0x7A in 4bpp)
-	medusa_util_switch_bits_positions(asset->data, asset->data_size, asset->meta.bits_per_pixel);
+	siou_switch_bit_position_area(asset->data, 0, asset->meta.bits_per_pixel, asset->data_size);
 }
 
 //---------------------------------------------------------------------------------------------------
 
-static int _read_lines(asset_image* asset, void* file, int offset, medusa_util_rw reader){
+static int _read_lines(asset_image* asset, void* file, int offset, siou_rw reader){
 	int padding = (asset->meta.width * asset->meta.bits_per_pixel) % 32;//Each line must be 4 bytes aligned
 	padding = (32 - padding) % 32;
 
@@ -115,8 +117,8 @@ static int _read_lines(asset_image* asset, void* file, int offset, medusa_util_r
 	int data_addr = 0;
 	for(int i = 0; i < lines; i++){
 		reader(line_buffer, 1, line_bytes, file, offset);
-		medusa_util_switch_bits_positions(line_buffer, line_bytes, asset->meta.bits_per_pixel);
-		medusa_util_copy_bits_new(line_buffer, 0, asset->data, data_addr, line_size);
+		siou_switch_bit_position_area(line_buffer, 0, asset->meta.bits_per_pixel, line_bytes);
+		siou_copy_bits(line_buffer, 0, asset->data, data_addr, line_size);
 		data_addr += line_size;
 		offset -= line_bytes;
 	}
@@ -124,7 +126,7 @@ static int _read_lines(asset_image* asset, void* file, int offset, medusa_util_r
 	return 0;
 }
 
-static int _write_lines(asset_image* asset, void* file, int offset, medusa_util_rw writter){
+static int _write_lines(asset_image* asset, void* file, int offset, siou_rw writter){
 	int padding = (asset->meta.width * asset->meta.bits_per_pixel) % 32;//Each line must be 4 bytes aligned
 	padding = (32 - padding) % 32;
 
@@ -150,8 +152,8 @@ static int _write_lines(asset_image* asset, void* file, int offset, medusa_util_
 
 	int data_addr = 0; offset += line_bytes * (lines - 1);
 	for(int i = 0; i < lines; i++){
-		medusa_util_copy_bits_new(asset->data, data_addr, line_buffer, 0, line_size);
-		medusa_util_switch_bits_positions(line_buffer, line_bytes, asset->meta.bits_per_pixel);
+		siou_copy_bits(asset->data, data_addr, line_buffer, 0, line_size);
+		siou_switch_bit_position_area(line_buffer, 0, asset->meta.bits_per_pixel, line_bytes);
 		writter(line_buffer, 1, line_bytes, file, offset);
 		data_addr += line_size;
 		offset -= line_bytes;
@@ -162,7 +164,7 @@ static int _write_lines(asset_image* asset, void* file, int offset, medusa_util_
 
 //---------------------------------------------------------------------------------------------------
 
-static int _read_bmp(asset_image* asset, void* file, medusa_util_rw reader){
+static int _read_bmp(asset_image* asset, void* file, siou_rw reader){
 	header_bmp header = {0}; reader(&header, sizeof(header_bmp), 1, file, 0);
 	_validate_and_load_header(asset, &header);
 
@@ -183,7 +185,7 @@ static int _read_bmp(asset_image* asset, void* file, medusa_util_rw reader){
 	return code;
 }
 
-static int _write_bmp(asset_image* asset, void* file, medusa_util_rw writter){
+static int _write_bmp(asset_image* asset, void* file, siou_rw writter){
 	medusa_image_update_effective_sizes(asset);
 	int code = medusa_image_validate_buffers(asset);
 
@@ -204,17 +206,17 @@ static int _write_bmp(asset_image* asset, void* file, medusa_util_rw writter){
 //---------------------------------------------------------------------------------------------------
 
 int medusa_image_io_read_bmp(asset_image* asset, void* data){
-	return _read_bmp(asset, data, (medusa_util_rw)medusa_util_seek_and_read_memory);
+	return _read_bmp(asset, data, (siou_rw)siou_seek_and_read_memory);
 }
 
 int medusa_image_io_write_bmp(asset_image* asset, void* data){
-	return _write_bmp(asset, data, (medusa_util_rw)medusa_util_seek_and_write_memory);
+	return _write_bmp(asset, data, (siou_rw)siou_seek_and_write_memory);
 }
 
 int medusa_image_io_read_file_bmp(asset_image* asset, FILE* file){
-	return _read_bmp(asset, file, (medusa_util_rw)medusa_util_seek_and_read_file);
+	return _read_bmp(asset, file, (siou_rw)siou_seek_and_read_file);
 }
 
 int medusa_image_io_write_file_bmp(asset_image* asset, FILE* file){
-	return _write_bmp(asset, file, (medusa_util_rw)medusa_util_seek_and_write_file);
+	return _write_bmp(asset, file, (siou_rw)siou_seek_and_write_file);
 }

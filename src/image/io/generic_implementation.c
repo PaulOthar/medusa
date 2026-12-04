@@ -1,6 +1,6 @@
 #include "generic_implementation.h"
 
-int _medusa_file_read_palette(asset_image* asset, void* file, medusa_util_rw reader, int file_offset, int code){
+int _medusa_file_read_palette(asset_image* asset, void* file, siou_rw reader, int file_offset, int code){
 	int read = 0;
 
 	if((code & IMAGE_COMMON_CODE_MISSING_PALT) == 0){//If no palette error was thrown
@@ -11,7 +11,7 @@ int _medusa_file_read_palette(asset_image* asset, void* file, medusa_util_rw rea
 	return read;
 }
 
-int _medusa_file_write_palette(asset_image* asset, void* file, medusa_util_rw writter, int file_offset, int code){
+int _medusa_file_write_palette(asset_image* asset, void* file, siou_rw writter, int file_offset, int code){
 	int written = 0;
 
 	if((code & IMAGE_COMMON_CODE_MISSING_PALT) == 0){//If no palette error was thrown

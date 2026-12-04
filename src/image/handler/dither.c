@@ -2,7 +2,8 @@
 
 #include "medusa_image/handler.h"
 #include "medusa_image/util.h"
-#include "medusa_util.h"
+
+#include <siou.h>
 //I really should not be depending on malloc for big buffers....... (plys, future me, fix it)
 
 static void _greyscale_16bpp(asset_image* asset, int16_t* gsb, int size){
@@ -25,8 +26,8 @@ static void _collapse_image_dither(asset_image* asset, int16_t* gs){
 				uint8_t bit = gs[x + ysum] > 0;
 				buffer |= bit << b;
 			}
-			medusa_util_set_byte(asset->data, byte, 0);
-			medusa_util_copy_bits_new(&buffer, 0, asset->data, pushed, size);
+			siou_set_byte(asset->data, byte, 0);
+			siou_copy_bits(asset->data, pushed, &buffer, 0, size);
 			pushed += size;
 		}
 	}
